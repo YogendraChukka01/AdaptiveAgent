@@ -1,4 +1,4 @@
-import { getSettings, buildApiUrl } from "./settings";
+import { getSettings, buildApiUrl, resolveApiBaseUrl } from "./settings";
 
 export interface ChatMessage {
   id?: string;
@@ -51,7 +51,7 @@ function getApiHeaders(): Record<string, string> {
 
 function getApiBase(): string {
   const settings = getSettings();
-  return settings.apiBaseUrl || "http://localhost:8000";
+  return resolveApiBaseUrl(settings.apiBaseUrl);
 }
 
 export async function* streamChat(

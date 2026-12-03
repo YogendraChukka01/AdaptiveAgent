@@ -554,7 +554,9 @@ All settings are configured via environment variables or `.env` file.
 | `API_KEY` | `""` | API key for auth (empty = dev mode) |
 | `MAX_STEPS` | `10` | Retry circuit-breaker bound |
 
-See `backend/.env.example` for the full list.
+See `backend/.env.example` for the full list. Keep the copied `backend/.env` local.
+
+For a hosted Compose deployment, set `NEXT_PUBLIC_API_URL` to the browser-facing backend URL before building the frontend image. Set `CORS_ORIGINS` to a JSON list of browser-facing frontend origins for the backend. Rebuild the frontend image after changing the public API URL.
 
 ---
 
