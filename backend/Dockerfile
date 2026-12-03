@@ -12,10 +12,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 COPY pyproject.toml .
-# Install runtime deps into a prefix we can copy to the final stage
+COPY app/ app/
+# Install the application and runtime dependencies into the final-stage prefix.
 RUN pip install --no-cache-dir --prefix=/install "."
-
-COPY . .
 
 # ── Runtime stage ─────────────────────────────────────────────────────────────
 FROM python:3.12-slim AS runtime
