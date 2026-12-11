@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from math import log2
 from pathlib import Path
 from statistics import mean
 from typing import Any
@@ -27,7 +28,7 @@ def precision_at_k(relevant: set[str], retrieved: list[str], k: int) -> float:
     top = retrieved[:k]
     if not top:
         return 0.0
-    return len(relevant.intersection(top)) / len(top)
+    return len(relevant.intersection(top)) / k
 
 
 def reciprocal_rank(relevant: set[str], retrieved: list[str]) -> float:
@@ -38,15 +39,15 @@ def reciprocal_rank(relevant: set[str], retrieved: list[str]) -> float:
 
 
 def ndcg_at_k(relevant: set[str], retrieved: list[str], k: int) -> float:
-    top = retrieved[:k]
-    dcg = sum(
-        (1.0 / __import__("math").log2(rank + 1))
-        for rank, doc_id in enumerate(top, start=1)
-        if doc_id in relevant
-    )
+    remaining_relevant = relevant.copy()
+    gains = []
+    for rank, doc_id in enumerate(retrieved[:k], start=1):
+        if doc_id in remaining_relevant:
+            gains.append(1.0 / log2(rank + 1))
+            remaining_relevant.remove(doc_id)
     ideal_hits = min(len(relevant), k)
-    idcg = sum(1.0 / __import__("math").log2(rank + 1) for rank in range(1, ideal_hits + 1))
-    return dcg / idcg if idcg else 0.0
+    idcg = sum(1.0 / log2(rank + 1) for rank in range(1, ideal_hits + 1))
+    return sum(gains) / idcg if idcg else 0.0
 
 
 def load_records(path: Path) -> list[dict[str, Any]]:
@@ -61,6 +62,8 @@ def load_records(path: Path) -> list[dict[str, Any]]:
             for field in ("relevant_documents", "retrieved_documents"):
                 if field not in record or not isinstance(record[field], list):
                     raise ValueError(f"Line {line_number}: missing list field '{field}'")
+                if any(not isinstance(doc_id, str) for doc_id in record[field]):
+                    raise ValueError(f"Line {line_number}: '{field}' must contain only string document IDs")
             records.append(record)
     if not records:
         raise ValueError("No evaluation records found")
@@ -73,8 +76,8 @@ def evaluate(records: list[dict[str, Any]], k: int) -> dict[str, float | int]:
     mrrs = []
     ndcgs = []
     for record in records:
-        relevant = {str(value) for value in record["relevant_documents"]}
-        retrieved = [str(value) for value in record["retrieved_documents"]]
+        relevant = set(record["relevant_documents"])
+        retrieved = record["retrieved_documents"]
         recalls.append(recall_at_k(relevant, retrieved, k))
         precisions.append(precision_at_k(relevant, retrieved, k))
         mrrs.append(reciprocal_rank(relevant, retrieved))
