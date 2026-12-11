@@ -230,7 +230,7 @@ async def _stream_events(
     yield "event: done\ndata: [DONE]\n\n"
 
 
-@router.post("")
+@router.post("", response_model=None)
 async def chat(
     request: ChatRequest,
     graph: Annotated[CompiledGraph, Depends(get_graph)],

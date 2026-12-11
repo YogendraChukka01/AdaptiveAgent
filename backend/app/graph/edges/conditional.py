@@ -51,9 +51,16 @@ def route_after_confidence(state: AgentState) -> Literal["risk", "refine", "erro
     return "risk"
 
 
-def route_after_risk(state: AgentState) -> Literal["approval", "error"]:
+def route_after_risk(state: AgentState) -> Literal["approval", "response", "error"]:
     if state.error:
         return "error"
+    # Refinement retains this turn's tool plan and results. Completed calls need no new approval.
+    if (
+        state.approval_status in ("approved", "not_required")
+        and state.tool_calls
+        and all(call.success for call in state.tool_calls)
+    ):
+        return "response"
     return "approval"
 
 
@@ -76,10 +83,10 @@ def route_after_tools(state: AgentState) -> Literal["response", "refine", "error
 def route_after_eval(state: AgentState) -> Literal["end", "refine"]:
     """Route after the evaluation node.
 
-    If the eval score meets the threshold or the circuit breaker is
-    exhausted, finish.  Otherwise loop back to refine for another attempt.
+    Finish after a rejection, a passing score, or an exhausted step budget.
+    Otherwise loop back to refine for another attempt.
     """
-    if state.eval_score >= settings.eval_threshold:
+    if state.approval_status == "rejected" or state.eval_score >= settings.eval_threshold:
         return "end"
     if state.step_count >= state.max_steps:
         return "end"

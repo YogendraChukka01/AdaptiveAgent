@@ -73,7 +73,7 @@ def _heuristic_score(state: AgentState) -> tuple[float, str]:
 
     score = length_score * 0.3 + grounding_score * 0.35 + relevance_score * 0.35
     detail = (
-        f"heuristic: length={length_score:.2f}, "
+        f"method=heuristic, length={length_score:.2f}, "
         f"grounding={grounding_score:.2f}, "
         f"relevance={relevance_score:.2f}"
     )
