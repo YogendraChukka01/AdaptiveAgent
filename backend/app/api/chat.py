@@ -48,14 +48,15 @@ def _recursion_limit() -> int:
 
 
 def _unwrap(result: Any) -> dict[str, Any]:
-    """Normalise a LangGraph invoke result into a plain state dict."""
+    """Normalise a LangGraph result or state snapshot into a plain dict."""
     if isinstance(result, dict):
         return result
     if hasattr(result, "model_dump"):
         dump = result.model_dump()
         if isinstance(dump, dict):
             return dump
-    return {}
+    values = getattr(result, "values", None)
+    return values if isinstance(values, dict) else {}
 
 
 def _build_result(values: dict[str, Any], thread_id: str) -> dict[str, Any]:
