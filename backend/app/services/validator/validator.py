@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import dataclass
 from typing import Any
+
+from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -80,52 +83,38 @@ def _regex_injection_check(query: str) -> bool:
     return bool(_INJECTION_RE.search(query))
 
 
-def validate_query(query: str) -> dict[str, Any]:
-    """Validate a user query for injection, SQL attacks, and PII.
+@dataclass(frozen=True)
+class ValidationResult:
+    is_safe: bool
+    issues: list[str]
+    confidence: float = 1.0
 
-    Returns:
-        {"valid": bool, "reason": str | None, "has_pii": bool}
-    """
+
+def validate_query(query: str) -> ValidationResult:
+    """Reject invalid or unsafe queries and report detected PII as an issue."""
     if not query or not query.strip():
-        return {"valid": False, "reason": "Empty query", "has_pii": False}
+        return ValidationResult(is_safe=False, issues=["empty_query"])
+    if len(query) > settings.max_query_length:
+        return ValidationResult(is_safe=False, issues=["query_too_long"])
 
-    # SQL injection check
     if _SQL_INJECTION.search(query):
-        return {
-            "valid": False,
-            "reason": "Query contains SQL injection patterns",
-            "has_pii": False,
-        }
+        return ValidationResult(is_safe=False, issues=["sql_injection_detected"])
 
-    # PII detection
-    has_pii = any(p.search(query) for p in _PII_PATTERNS)
+    issues = ["pii_detected"] if any(p.search(query) for p in _PII_PATTERNS) else []
 
     # Prompt injection — try semantic engine first, fall back to regex
     engine = _get_engine()
     if engine is not None:
         try:
             result = engine.detect(query)
-            is_injection = getattr(result, "is_injection", False)
-            if is_injection:
-                return {
-                    "valid": False,
-                    "reason": "Potential prompt injection detected (semantic)",
-                    "has_pii": has_pii,
-                }
+            if getattr(result, "is_injection", False):
+                return ValidationResult(
+                    is_safe=False, issues=[*issues, "prompt_injection_detected"]
+                )
+            return ValidationResult(is_safe=True, issues=issues)
         except Exception:
             logger.debug("SunglassesEngine detection failed; using regex fallback")
-            if _regex_injection_check(query):
-                return {
-                    "valid": False,
-                    "reason": "Potential prompt injection detected (regex fallback)",
-                    "has_pii": has_pii,
-                }
-    else:
-        if _regex_injection_check(query):
-            return {
-                "valid": False,
-                "reason": "Potential prompt injection detected",
-                "has_pii": has_pii,
-            }
 
-    return {"valid": True, "reason": None, "has_pii": has_pii}
+    if _regex_injection_check(query):
+        return ValidationResult(is_safe=False, issues=[*issues, "prompt_injection_detected"])
+    return ValidationResult(is_safe=True, issues=issues)

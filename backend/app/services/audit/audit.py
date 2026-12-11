@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy import Column, DateTime, Float, Integer, String, Text, text
 
-from app.core.database import Base, async_session_factory
+from app.core.database import AsyncSessionLocal, Base
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +32,7 @@ class AuditLog(Base):
 
 async def record_audit(entry: dict[str, Any]) -> None:
     try:
-        async with async_session_factory() as session:
+        async with AsyncSessionLocal() as session:
             log = AuditLog(
                 thread_id=entry.get("thread_id", ""),
                 query=entry.get("query", ""),

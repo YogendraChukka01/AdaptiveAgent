@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
@@ -53,12 +54,12 @@ async def init_db() -> None:
 
     async with engine.begin() as conn:
         # Import models here so SQLAlchemy knows about them before create_all
-        from app.models import audit  # noqa: F401
+        from app.services.audit.audit import AuditLog  # noqa: F401
 
         await conn.run_sync(Base.metadata.create_all)
         logger.info("Database tables created/verified (dev mode)")
 
 
-async def get_db() -> AsyncSession:
+async def get_db() -> AsyncIterator[AsyncSession]:
     async with AsyncSessionLocal() as session:
         yield session

@@ -56,10 +56,10 @@ async def health_check() -> HealthResponse | JSONResponse:
         logger.warning("ChromaDB health check failed: %s", e)
 
     try:
-        from app.core.database import async_session_factory
+        from app.core.database import AsyncSessionLocal
 
         async with asyncio.timeout(5):
-            async with async_session_factory() as session:
+            async with AsyncSessionLocal() as session:
                 await session.execute(text("SELECT 1"))
                 db_ok = True
     except Exception as e:

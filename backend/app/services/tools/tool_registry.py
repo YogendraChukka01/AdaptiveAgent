@@ -92,7 +92,7 @@ def _brave_search(query: str, max_results: int) -> str:
             "Accept-Encoding": "gzip",
             "X-Subscription-Token": settings.web_search_api_key or "",
         }
-        params = {"q": query, "count": max_results}
+        params: dict[str, str | int] = {"q": query, "count": max_results}
         resp = httpx.get(
             "https://api.search.brave.com/res/v1/web/search",
             headers=headers,
