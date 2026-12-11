@@ -54,6 +54,7 @@ async def init_db() -> None:
     async with engine.begin() as conn:
         # Import models here so SQLAlchemy knows about them before create_all
         from app.models import audit  # noqa: F401
+
         await conn.run_sync(Base.metadata.create_all)
         logger.info("Database tables created/verified (dev mode)")
 

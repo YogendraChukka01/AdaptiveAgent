@@ -7,7 +7,7 @@ import logging
 import time
 import uuid
 from collections.abc import AsyncGenerator
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -144,12 +144,10 @@ def _build_audit_payload(
         # Use the actual resolved approval status from state, not a placeholder.
         "approval_status": values.get("approval_status", "not_required"),
         "tool_calls": [
-            t.model_dump() if hasattr(t, "model_dump") else t
-            for t in values.get("tool_calls", [])
+            t.model_dump() if hasattr(t, "model_dump") else t for t in values.get("tool_calls", [])
         ],
         "citations": [
-            c.model_dump() if hasattr(c, "model_dump") else c
-            for c in values.get("citations", [])
+            c.model_dump() if hasattr(c, "model_dump") else c for c in values.get("citations", [])
         ],
         "execution_time_ms": (
             int((time.time() - start_time) * 1000) if start_time is not None else 0
@@ -235,7 +233,7 @@ async def _stream_events(
 @router.post("")
 async def chat(
     request: ChatRequest,
-    graph: CompiledGraph = Depends(get_graph),
+    graph: Annotated[CompiledGraph, Depends(get_graph)],
     _auth: str = Depends(require_api_key),
 ) -> StreamingResponse | dict[str, Any]:
     if not request.thread_id:
@@ -300,9 +298,9 @@ async def chat(
             last_message,
         )
         return payload
-    except Exception:
+    except Exception as exc:
         logger.exception("Graph execution failed for thread %s", thread_id)
-        raise HTTPException(status_code=500, detail="Internal error during processing")
+        raise HTTPException(status_code=500, detail="Internal error during processing") from exc
     values = _unwrap(result)
 
     if isinstance(result, dict) and result.get("__interrupt__"):
@@ -331,7 +329,7 @@ async def chat(
 @router.post("/approve")
 async def approve_action(
     request: ApprovalRequest,
-    graph: CompiledGraph = Depends(get_graph),
+    graph: Annotated[CompiledGraph, Depends(get_graph)],
     _auth: str = Depends(require_api_key),
 ) -> dict[str, Any]:
     config: RunnableConfig = {
@@ -344,17 +342,17 @@ async def approve_action(
             Command(resume={"approved": request.action == "approve"}),
             config=config,
         )
-    except Exception:
+    except Exception as exc:
         logger.exception("Approval resume failed for thread %s", request.thread_id)
-        raise HTTPException(status_code=500, detail="Failed to resume approval")
+        raise HTTPException(status_code=500, detail="Failed to resume approval") from exc
 
     await clear_pending_approval(request.thread_id)
 
     try:
         snapshot = await graph.aget_state(config)  # type: ignore[arg-type]
-    except Exception:
+    except Exception as exc:
         logger.exception("Failed to get state for thread %s", request.thread_id)
-        raise HTTPException(status_code=404, detail="Thread not found or expired")
+        raise HTTPException(status_code=404, detail="Thread not found or expired") from exc
     values = snapshot.values
 
     return _build_result(values, request.thread_id)

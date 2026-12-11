@@ -5,14 +5,15 @@ import os
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
+from app.api.chat import router as chat_router
+from app.api.upload import router as upload_router
 from app.core.config import settings
 from app.core.deps import init_graph
 from app.services.memory.memory_worker import memory_distiller
@@ -124,9 +125,6 @@ app.add_middleware(
 )
 
 # ── Routers ───────────────────────────────────────────────────────────────────
-from app.api.chat import router as chat_router
-from app.api.upload import router as upload_router
-
 app.include_router(chat_router, prefix="/api")
 app.include_router(upload_router, prefix="/api")
 
@@ -139,9 +137,7 @@ async def health() -> dict[str, Any]:
     try:
         import httpx
 
-        r = await httpx.AsyncClient().get(
-            f"{settings.ollama_base_url}/api/tags", timeout=3.0
-        )
+        r = await httpx.AsyncClient().get(f"{settings.ollama_base_url}/api/tags", timeout=3.0)
         checks["ollama"] = "ok" if r.status_code == 200 else f"http_{r.status_code}"
     except Exception as e:
         checks["ollama"] = f"error: {e}"
@@ -156,8 +152,9 @@ async def health() -> dict[str, Any]:
         checks["chroma"] = f"error: {e}"
 
     try:
-        from app.core.database import engine
         from sqlalchemy import text
+
+        from app.core.database import engine
 
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
@@ -178,11 +175,18 @@ async def health() -> dict[str, Any]:
     # SunglassesEngine status
     try:
         from app.services.validator.validator import _sunglasses_available  # type: ignore[attr-defined]
-        checks["sunglasses_engine"] = "ok" if _sunglasses_available else "unavailable (regex-only fallback)"
+
+        checks["sunglasses_engine"] = (
+            "ok" if _sunglasses_available else "unavailable (regex-only fallback)"
+        )
     except ImportError:
         checks["sunglasses_engine"] = "unknown"
 
-    overall = "healthy" if all(v == "ok" or v.startswith("ok") or "disabled" in v for v in checks.values()) else "degraded"
+    overall = (
+        "healthy"
+        if all(v == "ok" or v.startswith("ok") or "disabled" in v for v in checks.values())
+        else "degraded"
+    )
     return {"status": overall, "checks": checks}
 
 

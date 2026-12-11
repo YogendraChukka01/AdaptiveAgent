@@ -30,10 +30,12 @@ AVAILABLE_TOOLS: set[str] = {"web_search", "read_file"}
 
 # ── Web Search ────────────────────────────────────────────────────────────────
 
+
 def _tavily_search(query: str, max_results: int) -> str:
     """Search using Tavily API."""
     try:
         from tavily import TavilyClient  # type: ignore[import]
+
         client = TavilyClient(api_key=settings.web_search_api_key)
         response = client.search(query=query, max_results=max_results)
         results = response.get("results", [])
@@ -56,6 +58,7 @@ def _serpapi_search(query: str, max_results: int) -> str:
     """Search using SerpAPI."""
     try:
         import httpx
+
         params = {
             "q": query,
             "api_key": settings.web_search_api_key,
@@ -83,6 +86,7 @@ def _brave_search(query: str, max_results: int) -> str:
     """Search using Brave Search API."""
     try:
         import httpx
+
         headers = {
             "Accept": "application/json",
             "Accept-Encoding": "gzip",

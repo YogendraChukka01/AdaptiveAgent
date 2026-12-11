@@ -26,11 +26,11 @@ class PineconeVectorStore(BaseVectorStore):
 
                 pc = Pinecone(api_key=self.config.pinecone_api_key)
                 self._index = pc.Index(self.config.pinecone_index_name)
-            except ImportError:
+            except ImportError as exc:
                 raise ImportError(
                     "PineconeVectorStore requires pinecone-client. "
                     "Install with: pip install pinecone-client langchain-pinecone"
-                )
+                ) from exc
         return self._index
 
     def _get_collection(self) -> Any:
@@ -51,11 +51,11 @@ class PineconeVectorStore(BaseVectorStore):
                     embedding=_PassthroughEmbedder(),
                     namespace=self.config.collection_name,
                 )
-            except ImportError:
+            except ImportError as exc:
                 raise ImportError(
                     "PineconeVectorStore requires langchain-pinecone. "
                     "Install with: pip install langchain-pinecone"
-                )
+                ) from exc
         return self._collection
 
     def add_documents(
@@ -66,7 +66,7 @@ class PineconeVectorStore(BaseVectorStore):
         metadatas: list[dict[str, Any]] | None = None,
     ) -> None:
         vectors = []
-        for i, (doc_id, embedding, doc) in enumerate(zip(ids, embeddings, documents)):
+        for i, (doc_id, embedding, doc) in enumerate(zip(ids, embeddings, documents, strict=False)):
             metadata = (metadatas[i] if metadatas else {}) | {"text": doc}
             vectors.append({"id": doc_id, "values": embedding, "metadata": metadata})
         self._get_index().upsert(vectors=vectors, namespace=self.config.collection_name)

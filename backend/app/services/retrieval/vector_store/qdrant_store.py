@@ -28,11 +28,11 @@ class QdrantVectorStore(BaseVectorStore):
                     url=self.config.qdrant_url,
                     prefer_grpc=self.config.qdrant_grpc,
                 )
-            except ImportError:
+            except ImportError as exc:
                 raise ImportError(
                     "QdrantVectorStore requires qdrant-client. "
                     "Install with: pip install qdrant-client langchain-qdrant"
-                )
+                ) from exc
         return self._client
 
     def _get_collection(self) -> Any:
@@ -55,11 +55,11 @@ class QdrantVectorStore(BaseVectorStore):
                     collection_name=self.config.collection_name,
                     embedding=_PassthroughEmbedder(),
                 )
-            except ImportError:
+            except ImportError as exc:
                 raise ImportError(
                     "QdrantVectorStore requires langchain-qdrant. "
                     "Install with: pip install langchain-qdrant"
-                )
+                ) from exc
         return self._collection
 
     def add_documents(

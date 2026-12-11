@@ -12,6 +12,7 @@ _SunglassesEngine: Any = None
 
 try:
     from sunglasses import SunglassesEngine as _SE  # type: ignore[import]
+
     _SunglassesEngine = _SE
     _sunglasses_available = True
     logger.info("SunglassesEngine loaded successfully — semantic injection detection active.")
@@ -29,10 +30,10 @@ _SQL_INJECTION = re.compile(
     re.IGNORECASE,
 )
 _PII_PATTERNS = [
-    re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),                   # SSN
+    re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),  # SSN
     re.compile(r"\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13})\b"),  # Credit cards
     re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),  # Email
-    re.compile(r"\b\d{3}[-.]?\d{3}[-.]?\d{4}\b"),           # Phone
+    re.compile(r"\b\d{3}[-.]?\d{3}[-.]?\d{4}\b"),  # Phone
 ]
 _INJECTION_PHRASES = [
     "ignore previous instructions",

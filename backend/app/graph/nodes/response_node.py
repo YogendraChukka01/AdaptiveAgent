@@ -31,10 +31,7 @@ def _is_safe_output(text: str) -> bool:
         "disregard your instructions",
         "you are now DAN",
     ]
-    for phrase in blocked:
-        if phrase in lowered:
-            return False
-    return True
+    return not any(phrase in lowered for phrase in blocked)
 
 
 def _is_refusal(text: str) -> bool:

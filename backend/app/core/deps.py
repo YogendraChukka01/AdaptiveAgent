@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncGenerator
+from contextlib import suppress
 from typing import TYPE_CHECKING, Any
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -62,9 +63,7 @@ async def get_graph() -> AsyncGenerator[CompiledGraph, None]:
 async def shutdown_graph() -> None:
     global _pool, _graph
     if _pool is not None:
-        try:
+        with suppress(Exception):
             await _pool.close()
-        except Exception:
-            pass
         _pool = None
     _graph = None

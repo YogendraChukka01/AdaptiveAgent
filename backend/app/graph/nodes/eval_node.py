@@ -34,6 +34,7 @@ except Exception as exc:
 
 # ── Heuristic scoring ─────────────────────────────────────────────────────────
 
+
 def _heuristic_score(state: AgentState) -> tuple[float, str]:
     """Produce a [0, 1] quality score from easily available signals.
 
@@ -54,9 +55,7 @@ def _heuristic_score(state: AgentState) -> tuple[float, str]:
     # Grounding: fraction of doc sources mentioned in the response
     if docs:
         mentioned = sum(
-            1
-            for d in docs
-            if d.get("source", "") and d["source"].lower() in response.lower()
+            1 for d in docs if d.get("source", "") and d["source"].lower() in response.lower()
         )
         grounding_score = min(1.0, mentioned / max(len(docs), 1))
     else:
@@ -72,7 +71,7 @@ def _heuristic_score(state: AgentState) -> tuple[float, str]:
     else:
         relevance_score = 0.5
 
-    score = (length_score * 0.3 + grounding_score * 0.35 + relevance_score * 0.35)
+    score = length_score * 0.3 + grounding_score * 0.35 + relevance_score * 0.35
     detail = (
         f"heuristic: length={length_score:.2f}, "
         f"grounding={grounding_score:.2f}, "

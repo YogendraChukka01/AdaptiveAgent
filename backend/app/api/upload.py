@@ -3,14 +3,12 @@ from __future__ import annotations
 import hashlib
 import io
 import logging
-import time
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 
 from app.core.auth import require_api_key
-from app.core.config import settings
 from app.services.retrieval.embeddings.embedder import embed_texts
 from app.services.retrieval.vector_store.factory import get_vector_store
 
@@ -33,7 +31,9 @@ ALLOWED_MIME_TYPES = {
 }
 
 
-def _chunk_text(text: str, chunk_size: int = _CHUNK_SIZE, overlap: int = _CHUNK_OVERLAP) -> list[str]:
+def _chunk_text(
+    text: str, chunk_size: int = _CHUNK_SIZE, overlap: int = _CHUNK_OVERLAP
+) -> list[str]:
     if not text.strip():
         return []
     chunks = []
@@ -73,7 +73,7 @@ def _extract_text(content: bytes, content_type: str, filename: str) -> str:
 @router.post("")
 async def upload_document(
     request: Request,
-    file: UploadFile = File(...),
+    file: Annotated[UploadFile, File()],
     _auth: str = Depends(require_api_key),
 ) -> dict[str, Any]:
     # Validate size
@@ -104,6 +104,7 @@ async def upload_document(
     # Embed (batch)
     try:
         import asyncio
+
         embeddings = await asyncio.to_thread(embed_texts, chunks)
     except Exception as e:
         logger.exception("Embedding failed for %s", filename)
