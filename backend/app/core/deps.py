@@ -5,6 +5,7 @@ from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING, Any
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from app.core.config import settings
@@ -42,16 +43,23 @@ async def init_graph() -> CompiledGraph:
             conninfo=settings.database_url.replace("+asyncpg", ""),
             min_size=2,
             max_size=10,
-            open=True,
+            # Checkpoint migrations create indexes concurrently and require autocommit.
+            kwargs={"autocommit": True, "row_factory": dict_row},
+            open=False,
             timeout=30,
         )
-        _pool = pool
+        await pool.open()
         serde = _build_serde()
         # ``AsyncPostgresSaver`` accepts the pool as the positional ``conn``
         # argument (it is not a ``pool`` keyword).
-        checkpointer = AsyncPostgresSaver(_pool, serde=serde)  # type: ignore[arg-type]
-        await checkpointer.setup()
-        _graph = build_graph(checkpointer=checkpointer)
+        checkpointer = AsyncPostgresSaver(pool, serde=serde)  # type: ignore[arg-type]
+        try:
+            await checkpointer.setup()
+            _graph = build_graph(checkpointer=checkpointer)
+        except BaseException:
+            await pool.close()
+            raise
+        _pool = pool
         return _graph
 
 

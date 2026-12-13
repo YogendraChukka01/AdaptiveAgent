@@ -207,14 +207,17 @@ cd AdaptiveAgent
 bash scripts/setup.sh        # macOS / Linux
 .\scripts\setup.ps1           # Windows
 
-# 3. Start services
+# 3. Edit backend/.env before starting the backend. Set DATABASE_URL and
+#    DATABASE_URL_SYNC to match your local PostgreSQL credentials.
+
+# 4. Start services. If PostgreSQL is already running locally, omit postgres.
 docker compose -f infra/docker-compose.yml up postgres redis ollama -d
 
-# 4. Backend (Terminal 1)
+# 5. Backend (Terminal 1)
 cd backend && source .venv/bin/activate
 uvicorn app.main:app --reload
 
-# 5. Frontend (Terminal 2)
+# 6. Frontend (Terminal 2)
 cd frontend && npm run dev
 ```
 
@@ -278,14 +281,17 @@ cd AdaptiveAgent
 bash scripts/setup.sh        # macOS / Linux
 .\scripts\setup.ps1          # Windows (PowerShell)
 
-# 3. Start services (Postgres, Redis, Ollama)
+# 3. Edit backend/.env before starting the backend. Set DATABASE_URL and
+#    DATABASE_URL_SYNC to match your local PostgreSQL credentials.
+
+# 4. Start services. If PostgreSQL is already running locally, omit postgres.
 docker compose -f infra/docker-compose.yml up postgres redis ollama -d
 
-# 4. Start backend (Terminal 1)
+# 5. Start backend (Terminal 1)
 cd backend && source .venv/bin/activate
 uvicorn app.main:app --reload
 
-# 5. Start frontend (Terminal 2)
+# 6. Start frontend (Terminal 2)
 cd frontend && npm run dev
 ```
 

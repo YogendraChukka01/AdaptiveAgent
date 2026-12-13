@@ -24,6 +24,9 @@ AsyncSessionLocal = async_sessionmaker(
 )
 
 
+async_session_factory = AsyncSessionLocal
+
+
 class Base(DeclarativeBase):
     pass
 

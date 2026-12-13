@@ -143,6 +143,9 @@ if (-not (Test-Path ".env")) {
     Copy-Item .env.example .env
     Write-Ok "Environment file created from template"
 }
+if (Select-String -Path ".env" -Pattern '^DATABASE_URL(_SYNC)?=.*CHANGE_ME' -Quiet) {
+    Write-Warning "Before starting the local backend, set DATABASE_URL and DATABASE_URL_SYNC in backend/.env to match your PostgreSQL credentials."
+}
 
 Set-Location ..
 

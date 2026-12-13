@@ -51,7 +51,7 @@ function getApiHeaders(): Record<string, string> {
 
 function getApiBase(): string {
   const settings = getSettings();
-  return resolveApiBaseUrl(settings.apiBaseUrl);
+  return settings.apiBaseUrl.trim() || buildApiUrl(resolveApiBaseUrl(""), "/api");
 }
 
 export async function* streamChat(

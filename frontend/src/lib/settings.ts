@@ -53,7 +53,9 @@ export function resetSettings(): AppSettings {
 }
 
 export function resolveApiBaseUrl(override: string): string {
-  return override.trim() || process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8000";
+  const baseUrl =
+    override.trim() || process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8000";
+  return baseUrl.replace(/\/+$/, "").replace(/(?<!\/)\/api$/, "");
 }
 
 export function buildApiUrl(
