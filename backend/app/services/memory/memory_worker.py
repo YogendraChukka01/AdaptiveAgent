@@ -3,7 +3,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from datetime import datetime, timezone
+from contextlib import suppress
+from datetime import UTC, datetime
 from typing import Any
 
 from app.core.config import settings
@@ -80,10 +81,8 @@ class MemoryDistiller:
         self._running = False
         if self._task is not None:
             self._task.cancel()
-            try:
+            with suppress(asyncio.CancelledError):
                 await self._task
-            except asyncio.CancelledError:
-                pass
             self._task = None
         self._collection = None
         self._chroma_client = None
@@ -175,7 +174,7 @@ class MemoryDistiller:
         """Store facts in ChromaDB for cross-session retrieval."""
         if not self._collection:
             return
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
 
         def _delete_and_upsert() -> None:
             self._collection.delete(where={"thread_id": thread_id})

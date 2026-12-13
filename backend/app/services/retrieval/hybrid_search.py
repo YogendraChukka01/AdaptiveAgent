@@ -81,15 +81,11 @@ def hybrid_search(
     documents: list[str] = raw_docs[0] if raw_docs and isinstance(raw_docs[0], list) else raw_docs
     metadatas_raw = chroma_results.get("metadatas") or []
     metadatas: list[dict[str, Any]] = (
-        metadatas_raw[0]
-        if metadatas_raw and isinstance(metadatas_raw[0], list)
-        else metadatas_raw
+        metadatas_raw[0] if metadatas_raw and isinstance(metadatas_raw[0], list) else metadatas_raw
     ) or [{} for _ in documents]
     distances_raw = chroma_results.get("distances") or []
     distances: list[float] = (
-        distances_raw[0]
-        if distances_raw and isinstance(distances_raw[0], list)
-        else distances_raw
+        distances_raw[0] if distances_raw and isinstance(distances_raw[0], list) else distances_raw
     ) or [0.0] * len(documents)
 
     if not documents:

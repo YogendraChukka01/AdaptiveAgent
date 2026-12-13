@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
 from app.core.auth import require_api_key
-from app.core.database import async_session_factory
+from app.core.database import AsyncSessionLocal
 from app.services.audit.audit import AuditLog
 
 router = APIRouter(prefix="/audit", tags=["audit"])
@@ -22,7 +22,7 @@ async def get_audit_logs(
     limit = max(1, min(limit, 200))
     offset = max(0, offset)
 
-    async with async_session_factory() as session:
+    async with AsyncSessionLocal() as session:
         query = select(AuditLog).order_by(AuditLog.created_at.desc())
 
         if thread_id:

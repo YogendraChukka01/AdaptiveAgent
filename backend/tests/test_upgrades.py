@@ -530,6 +530,7 @@ def _patch_nodes(monkeypatch, tool_names, reason_answer="The answer is 42."):
     plan_node = importlib.import_module("app.graph.nodes.planner_node")
     ret_node = importlib.import_module("app.graph.nodes.retrieval_node")
     reas_node = importlib.import_module("app.graph.nodes.reasoning_node")
+    refine_node = importlib.import_module("app.graph.nodes.refine_node")
     tool_node = importlib.import_module("app.graph.nodes.tools_node")
     tp = importlib.import_module("app.graph.nodes.tool_planner_node")
     from app.models.state import ToolCallRecord
@@ -550,8 +551,12 @@ def _patch_nodes(monkeypatch, tool_names, reason_answer="The answer is 42."):
         ],
     )
     monkeypatch.setattr(reas_node, "reason_with_evidence", lambda q, d: (reason_answer, ["step1"]))
+    monkeypatch.setattr(refine_node, "_refine_query", lambda q, attempt, missing: f"{q} context")
+
+    executed_tools: list[str] = []
 
     async def _execute_tool(n, a):
+        executed_tools.append(n)
         return ToolCallRecord(tool=n, input=str(a), output="ok", success=True, duration_ms=1.0)
 
     monkeypatch.setattr(tool_node, "execute_tool", _execute_tool)
@@ -560,7 +565,7 @@ def _patch_nodes(monkeypatch, tool_names, reason_answer="The answer is 42."):
         return [ToolCallRecord(tool=n, input="{}", success=False) for n in tool_names]
 
     monkeypatch.setattr(tp, "plan_tool_calls", planner)
-    return ToolCallRecord
+    return executed_tools
 
 
 @pytest.mark.parametrize(
@@ -578,7 +583,7 @@ def test_graph_scenarios(monkeypatch, tool_names, action, exp_status, exp_interr
 
     from app.graph.builder import build_graph
 
-    _patch_nodes(monkeypatch, tool_names)
+    executed_tools = _patch_nodes(monkeypatch, tool_names)
     g = build_graph(checkpointer=MemorySaver())
 
     async def run():
@@ -598,6 +603,7 @@ def test_graph_scenarios(monkeypatch, tool_names, action, exp_status, exp_interr
                 Command(resume={"approved": action == "approve"}),
                 config={"configurable": {"thread_id": "s1"}},
             )
+            assert "__interrupt__" not in r2
             vals = r2 if isinstance(r2, dict) else r2.values
         else:
             vals = r if isinstance(r, dict) else r.values
@@ -606,12 +612,16 @@ def test_graph_scenarios(monkeypatch, tool_names, action, exp_status, exp_interr
     interrupted, vals = asyncio.run(run())
     assert interrupted == exp_interrupt, (interrupted, exp_interrupt, vals)
     assert vals["approval_status"] == exp_status, vals
+    assert vals["step_count"] <= vals["max_steps"], vals
     if exp_tools_ran:
         # every configured tool executes once and returns "ok"
+        assert executed_tools == tool_names
         assert vals["tool_results"] == ["ok"] * len(tool_names), vals
     else:
         # either no tools configured or rejected
         assert vals["tool_results"] in ([], ["ok"]), vals
+        if action == "reject":
+            assert not executed_tools
 
 
 # ---------------------------------------------------------------------------

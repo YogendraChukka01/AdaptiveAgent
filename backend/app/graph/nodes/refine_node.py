@@ -45,6 +45,7 @@ def _refine_query(query: str, attempt: int, evidence_missing: list[str]) -> str:
 
 def refine_node(state: AgentState) -> dict[str, Any]:
     retry_count = state.retry_count + 1
+    step_count = state.step_count + 1
     base = state.sanitized_query or state.query
     refined = _refine_query(base, retry_count, state.evidence_missing)
 
@@ -53,7 +54,11 @@ def refine_node(state: AgentState) -> dict[str, Any]:
 
     result = validate_query(refined)
     if not result.is_safe:
-        return {"error": "Refined query failed safety validation", "retry_count": retry_count}
+        return {
+            "error": "Refined query failed safety validation",
+            "retry_count": retry_count,
+            "step_count": step_count,
+        }
 
     if len(refined) > 500:
         refined = refined[:500]
@@ -62,8 +67,5 @@ def refine_node(state: AgentState) -> dict[str, Any]:
         "retry_count": retry_count,
         "sanitized_query": refined,
         "refined_query": refined,
-        "tool_results": [],
-        # step_counter already increments step_count at the start of each pass,
-        # so do NOT increment again here to avoid double-counting the circuit breaker.
-        "step_count": state.step_count,
+        "step_count": step_count,
     }

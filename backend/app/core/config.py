@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import os
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -137,7 +136,7 @@ class Settings(BaseSettings):
     rate_limit_upload_per_minute: int = 10
 
     @model_validator(mode="after")
-    def _production_guards(self) -> "Settings":
+    def _production_guards(self) -> Settings:
         """Fail fast on obviously insecure configuration in production."""
         env = self.environment.lower()
         if env not in ("production", "prod"):
@@ -157,14 +156,11 @@ class Settings(BaseSettings):
         weak_db_passwords = {"safeagent", "postgres", "password", "admin", "secret"}
         db_url = self.database_url or ""
         if any(p in db_url for p in weak_db_passwords):
-            errors.append(
-                "DATABASE_URL appears to contain a weak/default password in production"
-            )
+            errors.append("DATABASE_URL appears to contain a weak/default password in production")
 
         if errors:
             raise ValueError(
-                "Production security checks failed:\n"
-                + "\n".join(f"  - {e}" for e in errors)
+                "Production security checks failed:\n" + "\n".join(f"  - {e}" for e in errors)
             )
 
         return self

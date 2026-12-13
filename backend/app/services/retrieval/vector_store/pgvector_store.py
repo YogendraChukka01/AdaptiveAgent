@@ -41,11 +41,11 @@ class PGVectorStore(BaseVectorStore):
                     connection=self._get_engine(),
                     collection_name=self.config.collection_name,
                 )
-            except ImportError:
+            except ImportError as exc:
                 raise ImportError(
                     "PGVector requires langchain-postgres. "
                     "Install with: pip install langchain-postgres psycopg2-binary"
-                )
+                ) from exc
         return self._collection
 
     async def add_documents(  # type: ignore[override]  # async vs sync base contract
