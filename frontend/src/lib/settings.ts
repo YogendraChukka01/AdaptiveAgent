@@ -52,6 +52,12 @@ export function resetSettings(): AppSettings {
   return { ...DEFAULTS };
 }
 
+export function resolveApiBaseUrl(override: string): string {
+  const baseUrl =
+    override.trim() || process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8000";
+  return baseUrl.replace(/\/+$/, "").replace(/(?<!\/)\/api$/, "");
+}
+
 export function buildApiUrl(
   baseUrl: string,
   path: string,
@@ -65,7 +71,7 @@ export function testApiConnection(
   baseUrl: string,
   apiKey: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const url = buildApiUrl(baseUrl, "/health");
+  const url = buildApiUrl(resolveApiBaseUrl(baseUrl), "/health");
   return fetch(url, {
     method: "GET",
     headers: apiKey ? { "X-API-Key": apiKey } : {},

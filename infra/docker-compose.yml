@@ -75,6 +75,8 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-safeagent}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-safeagent}
       DATABASE_URL_SYNC: postgresql://${POSTGRES_USER:-safeagent}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-safeagent}
       REDIS_URL: redis://redis:6379/0
+      # JSON list of public frontend origins (set this for hosted deployments).
+      CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:3000"]}'
       OLLAMA_BASE_URL: http://ollama:11434
       API_KEY: ${API_KEY:-}
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-}
@@ -104,11 +106,12 @@ services:
     build:
       context: ../frontend
       dockerfile: Dockerfile
+      args:
+        # Next.js embeds public variables at build time; use a browser-accessible URL.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     restart: unless-stopped
     ports:
       - "127.0.0.1:3000:3000"
-    environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     depends_on:
       backend:
         condition: service_healthy

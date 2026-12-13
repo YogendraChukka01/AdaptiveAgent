@@ -207,14 +207,17 @@ cd AdaptiveAgent
 bash scripts/setup.sh        # macOS / Linux
 .\scripts\setup.ps1           # Windows
 
-# 3. Start services
+# 3. Edit backend/.env before starting the backend. Set DATABASE_URL and
+#    DATABASE_URL_SYNC to match your local PostgreSQL credentials.
+
+# 4. Start services. If PostgreSQL is already running locally, omit postgres.
 docker compose -f infra/docker-compose.yml up postgres redis ollama -d
 
-# 4. Backend (Terminal 1)
+# 5. Backend (Terminal 1)
 cd backend && source .venv/bin/activate
 uvicorn app.main:app --reload
 
-# 5. Frontend (Terminal 2)
+# 6. Frontend (Terminal 2)
 cd frontend && npm run dev
 ```
 
@@ -278,14 +281,17 @@ cd AdaptiveAgent
 bash scripts/setup.sh        # macOS / Linux
 .\scripts\setup.ps1          # Windows (PowerShell)
 
-# 3. Start services (Postgres, Redis, Ollama)
+# 3. Edit backend/.env before starting the backend. Set DATABASE_URL and
+#    DATABASE_URL_SYNC to match your local PostgreSQL credentials.
+
+# 4. Start services. If PostgreSQL is already running locally, omit postgres.
 docker compose -f infra/docker-compose.yml up postgres redis ollama -d
 
-# 4. Start backend (Terminal 1)
+# 5. Start backend (Terminal 1)
 cd backend && source .venv/bin/activate
 uvicorn app.main:app --reload
 
-# 5. Start frontend (Terminal 2)
+# 6. Start frontend (Terminal 2)
 cd frontend && npm run dev
 ```
 
@@ -554,7 +560,9 @@ All settings are configured via environment variables or `.env` file.
 | `API_KEY` | `""` | API key for auth (empty = dev mode) |
 | `MAX_STEPS` | `10` | Retry circuit-breaker bound |
 
-See `backend/.env.example` for the full list.
+See `backend/.env.example` for the full list. Keep the copied `backend/.env` local.
+
+For a hosted Compose deployment, set `NEXT_PUBLIC_API_URL` to the browser-facing backend URL before building the frontend image. Set `CORS_ORIGINS` to a JSON list of browser-facing frontend origins for the backend. Rebuild the frontend image after changing the public API URL.
 
 ---
 

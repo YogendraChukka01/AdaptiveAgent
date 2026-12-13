@@ -166,8 +166,13 @@ pip install --upgrade pip --quiet
 pip install -e ".[dev]" --quiet
 success "Backend dependencies installed"
 
-cp -n .env.example .env 2>/dev/null || true
-success "Environment file ready"
+if [ ! -f .env ]; then
+    cp .env.example .env
+    success "Environment file created from template"
+fi
+if grep -Eq '^DATABASE_URL(_SYNC)?=.*CHANGE_ME' .env; then
+    warn "Before starting the local backend, set DATABASE_URL and DATABASE_URL_SYNC in backend/.env to match your PostgreSQL credentials."
+fi
 
 cd ..
 

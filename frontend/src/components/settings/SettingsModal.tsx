@@ -7,6 +7,7 @@ import {
   getSettings,
   updateSettings,
   resetSettings,
+  resolveApiBaseUrl,
   testApiConnection,
   type AppSettings,
 } from "@/lib/settings";
@@ -110,11 +111,11 @@ export function SettingsModal({ open, onClose, onSettingsChanged }: Props) {
               type="url"
               value={settings.apiBaseUrl}
               onChange={(e) => update({ apiBaseUrl: e.target.value })}
-              placeholder="http://localhost:8000"
+              placeholder={resolveApiBaseUrl("")}
               className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] outline-none focus:border-[var(--accent)]"
             />
             <p className="mt-1 text-[10px] text-[var(--text-tertiary)]">
-              Backend endpoint. Leave empty to use the default backend URL.
+              Leave empty to use the default. Include the API path (usually /api) for an override.
             </p>
           </div>
 
@@ -148,7 +149,7 @@ export function SettingsModal({ open, onClose, onSettingsChanged }: Props) {
             <button
               type="button"
               onClick={handleTest}
-              disabled={testing || !settings.apiBaseUrl}
+              disabled={testing}
               className="rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-50 transition-colors"
             >
               {testing ? (

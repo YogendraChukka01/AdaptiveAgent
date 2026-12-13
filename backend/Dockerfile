@@ -11,8 +11,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-COPY . .
-# Install runtime deps into a prefix we can copy to the final stage
+COPY pyproject.toml .
+COPY app/ app/
+# Install the application and runtime dependencies into the final-stage prefix.
 RUN pip install --no-cache-dir --prefix=/install "."
 
 # ── Runtime stage ─────────────────────────────────────────────────────────────
