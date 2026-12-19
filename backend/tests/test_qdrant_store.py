@@ -30,9 +30,7 @@ def test_ingestion_retrieval_and_metadata_filter(store: QdrantVectorStore) -> No
     result = store.query_similar([1.0, 0.0], n_results=2)
     assert result["documents"][0][0] == "first"
     assert result["distances"][0][0] == pytest.approx(0.0)
-    assert store.query_similar([1.0, 0.0], where={"source": "two"})["documents"] == [
-        ["second"]
-    ]
+    assert store.query_similar([1.0, 0.0], where={"source": "two"})["documents"] == [["second"]]
     assert store.count() == 2
     store.delete(["file-one-chunk0"])
     assert store.count() == 1

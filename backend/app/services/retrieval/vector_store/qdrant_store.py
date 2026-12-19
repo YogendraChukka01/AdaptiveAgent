@@ -46,7 +46,9 @@ class QdrantVectorStore(BaseVectorStore):
         conditions: list[models.Condition] = []
         for key, value in where.items():
             if not isinstance(value, (str, int, bool)):
-                raise ValueError("Only scalar string, integer and boolean metadata filters supported")
+                raise ValueError(
+                    "Only scalar string, integer and boolean metadata filters supported"
+                )
             conditions.append(
                 models.FieldCondition(key=f"metadata.{key}", match=models.MatchValue(value=value))
             )
