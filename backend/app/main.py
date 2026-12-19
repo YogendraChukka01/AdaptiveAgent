@@ -157,7 +157,8 @@ async def health() -> dict[str, Any]:
 
         await asyncio.to_thread(lambda: get_vector_store().count())
         checks["vector_store"] = "ok"
-    except Exception as e:
+    except Exception:
+        logger.warning("Vector store health check failed", exc_info=True)
         checks["vector_store"] = "error"
 
     try:
