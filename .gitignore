@@ -29,6 +29,7 @@ pnpm-debug.log*
 
 # Data and local state
 chroma_data/
+qdrant_data/
 *.db
 *.sqlite3
 

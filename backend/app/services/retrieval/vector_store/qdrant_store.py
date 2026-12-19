@@ -135,12 +135,14 @@ class QdrantVectorStore(BaseVectorStore):
     def delete_where(self, where: dict[str, Any]) -> None:
         if not where:
             raise ValueError("Refusing unfiltered deletion")
+        query_filter = self._filter(where)
+        assert query_filter is not None
         with _LOCK:
             client = self._get_client()
             if client.collection_exists(self.config.collection_name):
                 client.delete(
                     collection_name=self.config.collection_name,
-                    points_selector=models.FilterSelector(filter=self._filter(where)),
+                    points_selector=models.FilterSelector(filter=query_filter),
                     wait=True,
                 )
 
