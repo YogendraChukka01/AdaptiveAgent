@@ -1,66 +1,56 @@
 from __future__ import annotations
 
-import logging
+from threading import RLock
 from typing import Any
+from uuid import NAMESPACE_URL, uuid5
 
-from app.services.retrieval.vector_store.base import BaseVectorStore, VectorStoreConfig
+from qdrant_client import QdrantClient, models
 
-logger = logging.getLogger(__name__)
+from app.services.retrieval.vector_store.base import BaseVectorStore
+
+_LOCK = RLock()
+_CLIENTS: dict[tuple[str, str, bool], QdrantClient] = {}
+
+
+def close_qdrant_clients() -> None:
+    with _LOCK:
+        for client in _CLIENTS.values():
+            client.close()
+        _CLIENTS.clear()
 
 
 class QdrantVectorStore(BaseVectorStore):
-    """Qdrant vector store backend.
+    """Persistent local Qdrant by default; optional remote Qdrant."""
 
-    Requires: pip install qdrant-client langchain-qdrant
-    """
+    def _get_client(self) -> QdrantClient:
+        key = (self.config.qdrant_url, self.config.qdrant_path, self.config.qdrant_grpc)
+        with _LOCK:
+            if key not in _CLIENTS:
+                if self.config.qdrant_url:
+                    client = QdrantClient(
+                        url=self.config.qdrant_url, prefer_grpc=self.config.qdrant_grpc
+                    )
+                else:
+                    client = QdrantClient(
+                        path=self.config.qdrant_path, force_disable_check_same_thread=True
+                    )
+                _CLIENTS[key] = client
+            return _CLIENTS[key]
 
-    def __init__(self, config: VectorStoreConfig) -> None:
-        super().__init__(config)
-        self._client = None
-        self._collection = None
+    def _point_id(self, doc_id: str) -> str:
+        return str(uuid5(NAMESPACE_URL, f"{self.config.collection_name}:{doc_id}"))
 
-    def _get_client(self) -> Any:
-        if self._client is None:
-            try:
-                from qdrant_client import QdrantClient
-
-                self._client = QdrantClient(
-                    url=self.config.qdrant_url,
-                    prefer_grpc=self.config.qdrant_grpc,
-                )
-            except ImportError as exc:
-                raise ImportError(
-                    "QdrantVectorStore requires qdrant-client. "
-                    "Install with: pip install qdrant-client langchain-qdrant"
-                ) from exc
-        return self._client
-
-    def _get_collection(self) -> Any:
-        if self._collection is None:
-            try:
-                from langchain_core.embeddings import Embeddings
-                from langchain_qdrant import QdrantVectorStore
-
-                client = self._get_client()
-
-                class _PassthroughEmbedder(Embeddings):
-                    def embed_documents(self, texts: list[str]) -> list[list[float]]:
-                        return [[] for _ in texts]
-
-                    def embed_query(self, text: str) -> list[float]:
-                        return []
-
-                self._collection = QdrantVectorStore(
-                    client=client,
-                    collection_name=self.config.collection_name,
-                    embedding=_PassthroughEmbedder(),
-                )
-            except ImportError as exc:
-                raise ImportError(
-                    "QdrantVectorStore requires langchain-qdrant. "
-                    "Install with: pip install langchain-qdrant"
-                ) from exc
-        return self._collection
+    def _filter(self, where: dict[str, Any] | None) -> models.Filter | None:
+        if not where:
+            return None
+        conditions: list[models.Condition] = []
+        for key, value in where.items():
+            if not isinstance(value, (str, int, bool)):
+                raise ValueError("Only scalar string, integer and boolean metadata filters supported")
+            conditions.append(
+                models.FieldCondition(key=f"metadata.{key}", match=models.MatchValue(value=value))
+            )
+        return models.Filter(must=conditions)
 
     def add_documents(
         self,
@@ -69,24 +59,41 @@ class QdrantVectorStore(BaseVectorStore):
         documents: list[str],
         metadatas: list[dict[str, Any]] | None = None,
     ) -> None:
-        from qdrant_client.models import PointStruct
-
-        client = self._get_client()
-        points = [
-            PointStruct(
-                id=ids[i],
-                vector=embeddings[i],
-                payload={
-                    "page_content": documents[i],
-                    "metadata": (metadatas[i] if metadatas else {}),
-                },
+        if len(ids) != len(embeddings) or len(ids) != len(documents):
+            raise ValueError("Document IDs, embeddings and texts must have equal lengths")
+        if metadatas is not None and len(metadatas) != len(ids):
+            raise ValueError("Metadata length must match IDs")
+        if not ids:
+            return
+        size = len(embeddings[0])
+        if not size or any(len(vector) != size for vector in embeddings):
+            raise ValueError("Embeddings must have one nonzero dimension")
+        with _LOCK:
+            client = self._get_client()
+            name = self.config.collection_name
+            if not client.collection_exists(name):
+                client.create_collection(
+                    collection_name=name,
+                    vectors_config=models.VectorParams(size=size, distance=models.Distance.COSINE),
+                )
+            client.upsert(
+                collection_name=name,
+                points=[
+                    models.PointStruct(
+                        id=self._point_id(doc_id),
+                        vector=vector,
+                        payload={
+                            "document_id": doc_id,
+                            "page_content": document,
+                            "metadata": metadatas[i] if metadatas is not None else {},
+                        },
+                    )
+                    for i, (doc_id, vector, document) in enumerate(
+                        zip(ids, embeddings, documents, strict=True)
+                    )
+                ],
+                wait=True,
             )
-            for i in range(len(ids))
-        ]
-        client.upsert(
-            collection_name=self.config.collection_name,
-            points=points,
-        )
 
     def query_similar(
         self,
@@ -94,35 +101,57 @@ class QdrantVectorStore(BaseVectorStore):
         n_results: int = 20,
         where: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        client = self._get_client()
-        results = client.search(
-            collection_name=self.config.collection_name,
-            query_vector=query_embedding,
-            limit=n_results,
-        )
-        documents = []
-        metadatas = []
-        distances = []
-        for hit in results:
-            payload = hit.payload or {}
-            documents.append(payload.get("page_content", ""))
-            metadatas.append(payload.get("metadata", {}))
-            distances.append(hit.score or 0.0)
-        return {
-            "documents": [documents],
-            "metadatas": [metadatas],
-            "distances": [distances],
-        }
+        with _LOCK:
+            client = self._get_client()
+            name = self.config.collection_name
+            if not client.collection_exists(name):
+                return {"documents": [[]], "metadatas": [[]], "distances": [[]]}
+            hits = client.query_points(
+                collection_name=name,
+                query=query_embedding,
+                query_filter=self._filter(where),
+                limit=n_results,
+                with_payload=True,
+            ).points
+            payloads = [hit.payload or {} for hit in hits]
+            return {
+                "documents": [[p.get("page_content", "") for p in payloads]],
+                "metadatas": [[p.get("metadata", {}) for p in payloads]],
+                "distances": [[1.0 - float(hit.score) for hit in hits]],
+            }
 
     def delete(self, ids: list[str]) -> None:
-        self._get_client().delete(
-            collection_name=self.config.collection_name,
-            points_selector=ids,
-        )
+        if not ids:
+            return
+        with _LOCK:
+            client = self._get_client()
+            if client.collection_exists(self.config.collection_name):
+                client.delete(
+                    collection_name=self.config.collection_name,
+                    points_selector=models.PointIdsList(points=[self._point_id(i) for i in ids]),
+                    wait=True,
+                )
+
+    def delete_where(self, where: dict[str, Any]) -> None:
+        if not where:
+            raise ValueError("Refusing unfiltered deletion")
+        with _LOCK:
+            client = self._get_client()
+            if client.collection_exists(self.config.collection_name):
+                client.delete(
+                    collection_name=self.config.collection_name,
+                    points_selector=models.FilterSelector(filter=self._filter(where)),
+                    wait=True,
+                )
 
     def count(self) -> int:
-        collection_info = self._get_client().get_collection(self.config.collection_name)
-        return collection_info.points_count or 0
+        with _LOCK:
+            client = self._get_client()
+            if not client.collection_exists(self.config.collection_name):
+                return 0
+            return client.count(self.config.collection_name, exact=True).count
 
     def get_or_create_collection(self, name: str | None = None) -> Any:
-        return self._get_collection()
+        # Collection dimensions are determined on the first insertion.
+        with _LOCK:
+            return self._get_client().get_collection(name or self.config.collection_name)

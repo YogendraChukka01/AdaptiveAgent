@@ -50,6 +50,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     # Shutdown
     await memory_distiller.stop()
+    from app.services.retrieval.vector_store.qdrant_store import close_qdrant_clients
+
+    close_qdrant_clients()
     logger.info("Shutdown complete")
 
 
@@ -148,13 +151,14 @@ async def health() -> dict[str, Any]:
         checks["ollama"] = f"error: {e}"
 
     try:
-        import chromadb
+        import asyncio
 
-        client = chromadb.PersistentClient(path=settings.chroma_persist_directory)
-        client.heartbeat()
-        checks["chroma"] = "ok"
+        from app.services.retrieval.vector_store.factory import get_vector_store
+
+        await asyncio.to_thread(lambda: get_vector_store().count())
+        checks["vector_store"] = "ok"
     except Exception as e:
-        checks["chroma"] = f"error: {e}"
+        checks["vector_store"] = "error"
 
     try:
         from sqlalchemy import text

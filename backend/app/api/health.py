@@ -47,13 +47,12 @@ async def health_check() -> HealthResponse | JSONResponse:
         logger.warning("Ollama health check failed: %s", e)
 
     try:
-        from app.services.retrieval.vector_store.chroma_store import get_chroma_client
+        from app.services.retrieval.vector_store.factory import get_vector_store
 
-        chroma_client = get_chroma_client()
-        await asyncio.to_thread(chroma_client.heartbeat)
+        await asyncio.to_thread(lambda: get_vector_store().count())
         chroma_ok = True
     except Exception as e:
-        logger.warning("ChromaDB health check failed: %s", e)
+        logger.warning("Vector store health check failed: %s", e)
 
     try:
         from app.core.database import AsyncSessionLocal
@@ -65,7 +64,7 @@ async def health_check() -> HealthResponse | JSONResponse:
     except Exception as e:
         logger.warning("Database health check failed: %s", e)
 
-    all_ok = ollama_ok and db_ok
+    all_ok = ollama_ok and db_ok and chroma_ok
     response = HealthResponse(
         status="ok" if all_ok else "degraded",
         ollama_connected=ollama_ok,
