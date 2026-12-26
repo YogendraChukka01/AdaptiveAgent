@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-A secure, explainable Agentic RAG platform using LangGraph + FastAPI + Ollama + ChromaDB.
+A secure, explainable Agentic RAG platform using LangGraph + FastAPI + Ollama + Qdrant.
 
 ## Critical Rules (DO NOT VIOLATE)
 
@@ -14,14 +14,14 @@ A secure, explainable Agentic RAG platform using LangGraph + FastAPI + Ollama + 
 6. **PostgresSaver for production** — Never use `MemorySaver` in deployment.
 7. **Circuit breaker on step_count** — `max_steps` hard limit prevents infinite loops.
 8. **Ollama model must support tool calling** — Only `qwen2.5:7b`, `llama3.1:8b`, `mistral:7b`.
-9. **ChromaDB queries must include `include=["documents","metadatas","distances"]`**.
+9. **Vector-store queries must preserve documents, metadata and distance output.**
 10. **BGE models must use `use_fp16=True`** to avoid OOM.
 11. **Retry loops must REFINE, not repeat** — When evidence_coverage/confidence is low (or a tool fails), route to `refine` (not back to validation/planning). `refine` rewrites/broadens the query (LLM with deterministic fallback) and widens retrieval `k`; it must keep incrementing `step_count` so the `max_steps` circuit breaker still holds. This implements the CRAG/Self-RAG "repair" step.
 
 ## Architecture
 
 ```
-User → Next.js → FastAPI → LangGraph (validator→planner→tool_planner→retrieval→evidence→reasoning→confidence→risk→approval→tools→eval→response) → ChromaDB/BGE
+User → Next.js → FastAPI → LangGraph (validator→planner→tool_planner→retrieval→evidence→reasoning→confidence→risk→approval→tools→eval→response) → Qdrant/BGE
 Retry loop: evidence/confidence/tool-failure/tool-success → refine → retrieval
 Eval loop: response → eval → refine (if score < threshold)
 ```
@@ -36,7 +36,7 @@ Eval loop: response → eval → refine (if score < threshold)
 | `backend/app/graph/edges/conditional.py` | All conditional routing |
 | `backend/app/services/llm.py` | LiteLLM unified interface with cloud fallback |
 | `backend/app/services/validator/validator.py` | Prompt injection (Sunglasses) |
-| `backend/app/services/retrieval/` | BGE-M3 + BM25 + reranker + ChromaDB |
+| `backend/app/services/retrieval/` | BGE-M3 + BM25 + reranker + Qdrant |
 | `backend/app/services/confidence/confidence.py` | 3-factor scoring |
 | `backend/app/services/risk/risk.py` | 10-factor risk model |
 | `backend/app/services/memory/memory.py` | Redis conversation store |

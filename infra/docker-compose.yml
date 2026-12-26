@@ -78,6 +78,8 @@ services:
       OLLAMA_BASE_URL: http://ollama:11434
       API_KEY: ${API_KEY:-}
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-}
+      VECTOR_STORE_TYPE: ${VECTOR_STORE_TYPE:-qdrant}
+      QDRANT_PATH: /app/qdrant_data
       # Web search (optional)
       WEB_SEARCH_PROVIDER: ${WEB_SEARCH_PROVIDER:-none}
       WEB_SEARCH_API_KEY: ${WEB_SEARCH_API_KEY:-}
@@ -98,7 +100,8 @@ services:
       ollama:
         condition: service_healthy
     volumes:
-      - chroma_data:/app/chroma_data
+      - chroma_data:/app/chroma_data:ro
+      - qdrant_data:/app/qdrant_data
 
   frontend:
     build:
@@ -161,6 +164,7 @@ volumes:
   pgdata:
   ollama_data:
   chroma_data:
+  qdrant_data:
   redis_data:
   prometheus_data:
   grafana_data:

@@ -6,6 +6,7 @@ import logging
 from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
 
 from app.core.config import settings
 from app.core.text import content_to_str
@@ -18,7 +19,7 @@ _LLM_SEMAPHORE = asyncio.Semaphore(5)
 
 class MemoryDistiller:
     """Background worker that periodically distills conversation threads into
-    concise user-fact summaries stored in ChromaDB for cross-session retrieval.
+    concise user-fact summaries stored in Qdrant for cross-session retrieval.
 
     Each fact is stored with the user/thread ID so that a future session can
     retrieve relevant context even when a different ``thread_id`` is used.
@@ -26,32 +27,16 @@ class MemoryDistiller:
 
     def __init__(self) -> None:
         self._task: asyncio.Task[Any] | None = None
-        self._collection: Any = None
-        self._chroma_client: Any = None
         self._running = False
-        self._chroma_unavailable = False
 
-    async def _ensure_chroma(self) -> None:
-        """Lazily initialise the ChromaDB client and collection."""
-        if self._collection is not None or self._chroma_unavailable:
-            return
+    def _get_store(self) -> Any:
+        from app.services.retrieval.vector_store.factory import get_vector_store_config
+        from app.services.retrieval.vector_store.qdrant_store import QdrantVectorStore
 
-        def _init() -> None:
-            import chromadb
-
-            self._chroma_client = chromadb.PersistentClient(
-                path=settings.chroma_persist_directory,
-            )
-            self._collection = self._chroma_client.get_or_create_collection(
-                name="user_facts",
-                metadata={"hnsw:space": "cosine"},
-            )
-
-        try:
-            await asyncio.to_thread(_init)
-        except Exception:
-            logger.warning("ChromaDB unavailable; memory distillation disabled")
-            self._chroma_unavailable = True
+        config = get_vector_store_config().model_copy(
+            update={"collection_name": "user_facts", "store_type": "qdrant"}
+        )
+        return QdrantVectorStore(config)
 
     async def start(self) -> None:
         """Start the background distillation loop."""
@@ -84,15 +69,9 @@ class MemoryDistiller:
             with suppress(asyncio.CancelledError):
                 await self._task
             self._task = None
-        self._collection = None
-        self._chroma_client = None
 
     async def _distill(self) -> None:
         """Extract facts from recent conversations and store them."""
-        await self._ensure_chroma()
-        if not self._collection:
-            return
-
         from app.services.memory.memory import memory_manager
 
         r = await memory_manager.get_redis()
@@ -171,43 +150,65 @@ class MemoryDistiller:
                 return []
 
     async def _store_facts(self, thread_id: str, facts: list[str]) -> None:
-        """Store facts in ChromaDB for cross-session retrieval."""
-        if not self._collection:
+        """Replace a thread's facts without deleting the previous generation first."""
+        if not facts:
             return
-        now = datetime.now(UTC).isoformat()
+        from app.services.retrieval.embeddings.embedder import embed_texts
 
-        def _delete_and_upsert() -> None:
-            self._collection.delete(where={"thread_id": thread_id})
-            for i, fact in enumerate(facts):
-                self._collection.upsert(
-                    documents=[fact],
-                    ids=[f"{thread_id}_fact_{i}"],
-                    metadatas=[
-                        {
-                            "thread_id": thread_id,
-                            "extracted_at": now,
-                            "source": "distillation",
-                        }
-                    ],
+        now = datetime.now(UTC).isoformat()
+        generation = uuid4().hex
+
+        def _replace() -> None:
+            embeddings = embed_texts(facts)
+            store = self._get_store()
+            old_ids = store.list_ids({"thread_id": thread_id})
+            new_ids = [f"{thread_id}_fact_{generation}_{i}" for i in range(len(facts))]
+
+            # Write the complete new generation first. If embedding or upsert fails,
+            # the old generation remains untouched and retrievable.
+            store.add_documents(
+                ids=new_ids,
+                embeddings=embeddings,
+                documents=facts,
+                metadatas=[
+                    {
+                        "thread_id": thread_id,
+                        "generation": generation,
+                        "extracted_at": now,
+                        "source": "distillation",
+                    }
+                    for _ in facts
+                ],
+            )
+
+            # Cleanup happens only after the new generation has been written.
+            # A cleanup failure may leave duplicate generations, but never deletes
+            # the only known-good generation.
+            try:
+                store.delete(old_ids)
+            except Exception:
+                logger.exception(
+                    "New memory generation stored, but old generation cleanup failed for thread %s",
+                    thread_id,
                 )
 
-        await asyncio.to_thread(_delete_and_upsert)
+        await asyncio.to_thread(_replace)
 
     async def retrieve_facts(self, thread_id: str, query: str, k: int = 5) -> list[str]:
-        """Retrieve relevant user facts for a new session."""
-        await self._ensure_chroma()
-        if not self._collection:
-            return []
-        try:
-            results = await asyncio.to_thread(
-                self._collection.query,
-                query_texts=[query],
-                n_results=k,
-                include=["documents", "metadatas", "distances"],
+        """Retrieve facts scoped to the current thread; never expose another thread."""
+        from app.services.retrieval.embeddings.embedder import embed_query
+
+        def _query() -> list[str]:
+            results = self._get_store().query_similar(
+                embed_query(query), n_results=k, where={"thread_id": thread_id}
             )
             docs = results.get("documents", [[]])
-            return docs[0] if docs else []
+            return list(docs[0]) if docs else []
+
+        try:
+            return await asyncio.to_thread(_query)
         except Exception:
+            logger.debug("Fact retrieval failed", exc_info=True)
             return []
 
 

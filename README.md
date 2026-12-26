@@ -22,7 +22,7 @@
 │                                                      │
 │ AI        Full Stack       Data         DevOps      │
 │ LangGraph  Next.js 15     PostgreSQL     Docker       │
-│ LLM Judge  FastAPI         Chroma/PG    GitHub CI   │
+│ LLM Judge  FastAPI         Qdrant/PG    GitHub CI   │
 │                                                  │
 │ Status: Production-Grade   License: MIT            │
 └──────────────────────────────────────────────────────┘
@@ -65,7 +65,7 @@ PIPELINE      15-node LangGraph pipeline:
   ↓
 AI / LOGIC    LLM (Ollama primary, OpenAI/Anthropic/Gemini/Groq fallback)
   ↓           LLM-as-judge post-evaluation with refine loop
-STORAGE       PostgreSQL (checkpoints) · Chroma/PGVector/Qdrant/Pinecone (embeddings) · Redis (cache)
+STORAGE       PostgreSQL (checkpoints) · Qdrant/PGVector/Pinecone (embeddings) · Redis (cache)
   ↓
 OUTPUT        Streamed response with confidence + risk scores
 ```
@@ -102,7 +102,7 @@ flowchart LR
 
     subgraph Stores["Storage & Services"]
         PG["PostgreSQL<br/>Checkpoints"]
-        VS["Vector Store<br/>(Chroma/PGVector/Qdrant/Pinecone)"]
+        VS["Vector Store<br/>(Qdrant/PGVector/Pinecone)"]
         RD["Redis<br/>Cache"]
         OLL["Ollama<br/>Local LLM"]
         LLM["Cloud LLMs<br/>OpenAI · Anthropic · Google · Groq"]
@@ -151,7 +151,7 @@ flowchart LR
 LangGraph · LangChain · litellm · LLM-as-Judge · RAG · Embeddings (bge-m3) · Reranker (bge-reranker) · BM25 · Ragas
 
 ### AI Infrastructure
-Ollama (local) · OpenAI · Anthropic · Google · Groq (cloud fallback) · ChromaDB · PGVector · Qdrant · Pinecone · PostgreSQL · Redis · Docker Compose
+Ollama (local) · OpenAI · Anthropic · Google · Groq (cloud fallback) · Qdrant · PGVector · Pinecone · PostgreSQL · Redis · Docker Compose
 
 ### Frontend
 Next.js 15 · React 19 · TypeScript · Tailwind CSS · SSE Streaming
@@ -167,7 +167,7 @@ Git · GitHub Actions (CI) · pytest (94 tests) · Ruff · mypy (strict) · Pre-
 ## Key Features
 
 - **15-node LangGraph pipeline** with conditional routing and retry circuit-breaker (max 10 steps)
-- **Multi-vector store support** — Chroma (default), PostgreSQL/PGVector, Qdrant, Pinecone
+- **Multi-vector store support** — Qdrant (default), PostgreSQL/PGVector, Pinecone
 - **Multi-provider LLM** — Ollama local-first with automatic cloud fallback to OpenAI, Anthropic, Google, Groq
 - **LLM-as-judge evaluation** — post-generation scoring with refine loop for quality control
 - **Multi-LLM fallback** — LiteLLM router for seamless provider switching
@@ -549,7 +549,9 @@ All settings are configured via environment variables or `.env` file.
 |----------|---------|-------------|
 | `LLM_PROVIDER` | `ollama` | LLM backend: `ollama`, `openai`, `anthropic`, `google`, `groq` |
 | `LLM_MODEL` | `qwen2.5:7b` | Chat model name |
-| `VECTOR_STORE_TYPE` | `chroma` | Backend: `chroma`, `pgvector`, `qdrant`, `pinecone` |
+| `VECTOR_STORE_TYPE` | `qdrant` | Backend: `qdrant`, `pgvector`, `pinecone` |
+| `QDRANT_PATH` | `./qdrant_data` | Local persistent vector data; single backend worker |
+| `QDRANT_URL` | empty | Optional remote Qdrant URL |
 | `EVAL_ENABLED` | `true` | Enable post-generation evaluation |
 | `API_KEY` | `""` | API key for auth (empty = dev mode) |
 | `MAX_STEPS` | `10` | Retry circuit-breaker bound |
@@ -655,3 +657,7 @@ Built by Yogi
 <p align="center">
   <img src="https://img.shields.io/badge/—%20AI%20×%20Software%20×%20Product%20×%20Open%20Source-0d1117?style=for-the-badge&labelColor=0d1117&color=7c3aed"/>
 </p>
+
+## Security migration: ChromaDB to Qdrant
+
+ChromaDB is no longer installed by default because of unresolved security advisories. The new default is persistent local Qdrant (client >=1.20.1); use a secured remote Qdrant server for multi-worker or larger deployments. Existing `chroma_data` is preserved, not converted automatically. Before upgrading an existing instance, back up the old volume and original source documents, update `VECTOR_STORE_TYPE=qdrant`, re-upload the documents, and compare retrieval results and counts. Old distilled memory is not migrated; it will be rebuilt from retained conversation history where available. Do not delete the old volume until migration is verified. Local Qdrant uses cosine distance, so ranking may differ from older Chroma collections. Do not reuse the old path as Qdrant storage.

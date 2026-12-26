@@ -59,10 +59,11 @@ class Settings(BaseSettings):
     chroma_persist_directory: str = "./chroma_data"
 
     # ── Vector store backend ─────────────────────────────────────────
-    vector_store_type: str = "chroma"
+    vector_store_type: str = "qdrant"
     vector_store_collection: str = "safeagent_docs"
     pgvector_connection_string: str = ""
-    qdrant_url: str = "http://localhost:6333"
+    qdrant_url: str = ""
+    qdrant_path: str = "./qdrant_data"
     qdrant_grpc: bool = False
     pinecone_api_key: str = ""
     pinecone_index_name: str = ""
