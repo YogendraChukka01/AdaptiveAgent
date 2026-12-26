@@ -169,9 +169,7 @@ class QdrantVectorStore(BaseVectorStore):
             if client.collection_exists(collection_name):
                 return client.get_collection(collection_name)
             if vector_size is None:
-                raise ValueError(
-                    "vector_size is required to create a new Qdrant collection"
-                )
+                raise ValueError("vector_size is required to create a new Qdrant collection")
             if isinstance(vector_size, bool) or vector_size <= 0:
                 raise ValueError("vector_size must be a positive integer")
             client.create_collection(
