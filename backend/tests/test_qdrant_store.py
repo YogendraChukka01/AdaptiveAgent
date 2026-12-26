@@ -75,3 +75,16 @@ def test_get_or_create_collection_rejects_invalid_dimension(store: QdrantVectorS
     for vector_size in (0, -1, True):
         with pytest.raises(ValueError, match="vector_size must be a positive integer"):
             store.get_or_create_collection(vector_size=vector_size)
+
+
+def test_list_ids_is_scoped_to_metadata(store: QdrantVectorStore) -> None:
+    store.add_documents(
+        ["thread-a-one", "thread-a-two", "thread-b-one"],
+        [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]],
+        ["a1", "a2", "b1"],
+        [{"thread_id": "a"}, {"thread_id": "a"}, {"thread_id": "b"}],
+    )
+    assert set(store.list_ids({"thread_id": "a"})) == {"thread-a-one", "thread-a-two"}
+    assert set(store.list_ids({"thread_id": "b"})) == {"thread-b-one"}
+    with pytest.raises(ValueError, match="unfiltered"):
+        store.list_ids({})
