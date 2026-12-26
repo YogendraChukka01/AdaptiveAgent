@@ -188,8 +188,7 @@ class MemoryDistiller:
                 store.delete(old_ids)
             except Exception:
                 logger.exception(
-                    "New memory generation stored, but old generation cleanup failed "
-                    "for thread %s",
+                    "New memory generation stored, but old generation cleanup failed for thread %s",
                     thread_id,
                 )
 
