@@ -155,7 +155,29 @@ class QdrantVectorStore(BaseVectorStore):
                 return 0
             return client.count(self.config.collection_name, exact=True).count
 
-    def get_or_create_collection(self, name: str | None = None) -> Any:
-        # Collection dimensions are determined on the first insertion.
+    def get_or_create_collection(
+        self, name: str | None = None, vector_size: int | None = None
+    ) -> Any:
+        """Return a collection, creating an empty one only with an explicit vector size.
+
+        Qdrant requires vector dimensions at collection creation time. Refuse to
+        guess dimensions when an empty collection is requested.
+        """
+        collection_name = name or self.config.collection_name
         with _LOCK:
-            return self._get_client().get_collection(name or self.config.collection_name)
+            client = self._get_client()
+            if client.collection_exists(collection_name):
+                return client.get_collection(collection_name)
+            if vector_size is None:
+                raise ValueError(
+                    "vector_size is required to create a new Qdrant collection"
+                )
+            if isinstance(vector_size, bool) or vector_size <= 0:
+                raise ValueError("vector_size must be a positive integer")
+            client.create_collection(
+                collection_name=collection_name,
+                vectors_config=models.VectorParams(
+                    size=vector_size, distance=models.Distance.COSINE
+                ),
+            )
+            return client.get_collection(collection_name)

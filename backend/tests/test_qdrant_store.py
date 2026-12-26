@@ -60,3 +60,18 @@ def test_invalid_input_rejected(store: QdrantVectorStore) -> None:
         store.add_documents(["id"], [[1.0]], [])
     with pytest.raises(ValueError):
         store.add_documents(["a", "b"], [[1.0], [1.0, 2.0]], ["a", "b"])
+
+
+def test_get_or_create_collection_requires_dimension(store: QdrantVectorStore) -> None:
+    with pytest.raises(ValueError, match="vector_size is required"):
+        store.get_or_create_collection()
+
+    collection = store.get_or_create_collection(vector_size=2)
+    assert collection.config.params.vectors.size == 2
+    assert store.count() == 0
+
+
+def test_get_or_create_collection_rejects_invalid_dimension(store: QdrantVectorStore) -> None:
+    for vector_size in (0, -1, True):
+        with pytest.raises(ValueError, match="vector_size must be a positive integer"):
+            store.get_or_create_collection(vector_size=vector_size)
