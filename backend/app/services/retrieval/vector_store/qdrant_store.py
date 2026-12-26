@@ -122,6 +122,36 @@ class QdrantVectorStore(BaseVectorStore):
                 "distances": [[1.0 - float(hit.score) for hit in hits]],
             }
 
+    def list_ids(self, where: dict[str, Any]) -> list[str]:
+        """List document IDs matching metadata filters, paging through the full result set."""
+        if not where:
+            raise ValueError("Refusing unfiltered ID listing")
+        query_filter = self._filter(where)
+        assert query_filter is not None
+        with _LOCK:
+            client = self._get_client()
+            name = self.config.collection_name
+            if not client.collection_exists(name):
+                return []
+            ids: list[str] = []
+            offset = None
+            while True:
+                points, offset = client.scroll(
+                    collection_name=name,
+                    scroll_filter=query_filter,
+                    limit=256,
+                    offset=offset,
+                    with_payload=["document_id"],
+                    with_vectors=False,
+                )
+                ids.extend(
+                    str(point.payload["document_id"])
+                    for point in points
+                    if point.payload and point.payload.get("document_id") is not None
+                )
+                if offset is None:
+                    return ids
+
     def delete(self, ids: list[str]) -> None:
         if not ids:
             return
