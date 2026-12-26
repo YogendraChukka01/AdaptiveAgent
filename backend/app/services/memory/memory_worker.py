@@ -6,6 +6,7 @@ import logging
 from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
 
 from app.core.config import settings
 from app.core.text import content_to_str
@@ -149,26 +150,48 @@ class MemoryDistiller:
                 return []
 
     async def _store_facts(self, thread_id: str, facts: list[str]) -> None:
-        """Store facts using the same explicit embedding provider as document retrieval."""
+        """Replace a thread's facts without deleting the previous generation first."""
         if not facts:
             return
         from app.services.retrieval.embeddings.embedder import embed_texts
 
         now = datetime.now(UTC).isoformat()
+        generation = uuid4().hex
 
         def _replace() -> None:
             embeddings = embed_texts(facts)
             store = self._get_store()
-            store.delete_where({"thread_id": thread_id})
+            old_ids = store.list_ids({"thread_id": thread_id})
+            new_ids = [f"{thread_id}_fact_{generation}_{i}" for i in range(len(facts))]
+
+            # Write the complete new generation first. If embedding or upsert fails,
+            # the old generation remains untouched and retrievable.
             store.add_documents(
-                ids=[f"{thread_id}_fact_{i}" for i in range(len(facts))],
+                ids=new_ids,
                 embeddings=embeddings,
                 documents=facts,
                 metadatas=[
-                    {"thread_id": thread_id, "extracted_at": now, "source": "distillation"}
+                    {
+                        "thread_id": thread_id,
+                        "generation": generation,
+                        "extracted_at": now,
+                        "source": "distillation",
+                    }
                     for _ in facts
                 ],
             )
+
+            # Cleanup happens only after the new generation has been written.
+            # A cleanup failure may leave duplicate generations, but never deletes
+            # the only known-good generation.
+            try:
+                store.delete(old_ids)
+            except Exception:
+                logger.exception(
+                    "New memory generation stored, but old generation cleanup failed "
+                    "for thread %s",
+                    thread_id,
+                )
 
         await asyncio.to_thread(_replace)
 
