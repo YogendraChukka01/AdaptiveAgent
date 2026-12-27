@@ -72,9 +72,9 @@ def test_get_or_create_collection_requires_dimension(store: QdrantVectorStore) -
 
 
 def test_get_or_create_collection_rejects_invalid_dimension(store: QdrantVectorStore) -> None:
-    for vector_size in (0, -1, True):
+    for vector_size in (0, -1, True, 2.5, "2"):
         with pytest.raises(ValueError, match="vector_size must be a positive integer"):
-            store.get_or_create_collection(vector_size=vector_size)
+            store.get_or_create_collection(vector_size=vector_size)  # type: ignore[arg-type]
 
 
 def test_list_ids_is_scoped_to_metadata(store: QdrantVectorStore) -> None:
