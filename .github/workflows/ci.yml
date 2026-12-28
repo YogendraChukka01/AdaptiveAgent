@@ -79,14 +79,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Validate Compose configuration
+        run: docker compose --env-file infra/.env.example -f infra/docker-compose.yml config --quiet
 
   docker:
     needs: [backend, frontend, compose-config]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Validate Compose configuration
-        run: docker compose --env-file infra/.env.example -f infra/docker-compose.yml config --quiet
       - name: Build backend image
         run: docker build -t adaptiveagent-backend ./backend
       - name: Build frontend image
