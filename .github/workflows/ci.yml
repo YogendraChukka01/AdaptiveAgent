@@ -18,14 +18,17 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: "pip"
           cache-dependency-path: backend/pyproject.toml
       - name: Install dependencies
-        run: pip install -e "backend[dev]"
+        run: |
+          python -m pip install --upgrade "setuptools>=84.1.0"
+          python -m pip install -e "backend[dev]" pip-audit
+          python -m pip check
       - name: Lint
         working-directory: backend
         run: ruff check app/ tests/ --no-fix
@@ -41,21 +44,27 @@ jobs:
       - name: Security scan
         working-directory: backend
         run: |
-          pip install pip-audit
-          pip-audit -r <(pip freeze)
+          python -m pip_audit --local
+          python -c "from importlib.metadata import distributions; blocked = {'chromadb', 'orjson'}; installed = {d.metadata['Name'].lower() for d in distributions()}; assert not blocked & installed, blocked & installed"
 
   frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
         working-directory: frontend
         run: npm ci
+      - name: Full dependency audit
+        working-directory: frontend
+        run: npm audit --audit-level=moderate
+      - name: Production dependency audit
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=moderate
       - name: Type check
         working-directory: frontend
         run: npx tsc --noEmit
@@ -63,13 +72,21 @@ jobs:
         working-directory: frontend
         run: npx next lint
       - name: Build
+        working-directory: frontend
         run: npm run build
 
-  docker:
-    needs: [backend, frontend]
+  compose-config:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - name: Validate Compose configuration
+        run: docker compose --env-file infra/.env.example -f infra/docker-compose.yml config --quiet
+
+  docker:
+    needs: [backend, frontend, compose-config]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
       - name: Build backend image
         run: docker build -t adaptiveagent-backend ./backend
       - name: Build frontend image

@@ -9,7 +9,7 @@ from pydantic import BaseModel
 class VectorStoreConfig(BaseModel):
     """Configuration for any vector store backend."""
 
-    store_type: str = "chroma"
+    store_type: str = "qdrant"
     collection_name: str = "safeagent_docs"
 
     # ChromaDB
@@ -20,7 +20,8 @@ class VectorStoreConfig(BaseModel):
     pg_table_name: str = "langchain"
 
     # Qdrant
-    qdrant_url: str = "http://localhost:6333"
+    qdrant_url: str = ""
+    qdrant_path: str = "./qdrant_data"
     qdrant_grpc: bool = False
 
     # Pinecone

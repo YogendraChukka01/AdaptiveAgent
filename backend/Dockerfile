@@ -32,6 +32,7 @@ COPY --from=builder /app /app
 # Non-root user
 RUN groupadd --gid 1001 safeagent \
     && useradd --uid 1001 --gid safeagent --no-create-home safeagent \
+    && mkdir -p /app/qdrant_data \
     && chown -R safeagent:safeagent /app
 
 USER safeagent

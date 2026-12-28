@@ -11,3 +11,4 @@ tests/
 .env.*
 !/.env.example
 chroma_data/
+qdrant_data/
