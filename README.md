@@ -184,7 +184,8 @@ Git · GitHub Actions (CI) · pytest (94 tests) · Ruff · mypy (strict) · Pre-
 ```bash
 git clone https://github.com/YogendraChukka01/AdaptiveAgent.git
 cd AdaptiveAgent
-cp backend/.env.example backend/.env
+cp infra/.env.example infra/.env
+# Edit infra/.env and replace every placeholder with a strong, unique value.
 cd infra && docker compose up -d --build
 ```
 
@@ -253,7 +254,8 @@ Get the entire stack running in one command:
 ```bash
 git clone https://github.com/YogendraChukka01/AdaptiveAgent.git
 cd AdaptiveAgent
-cp backend/.env.example backend/.env
+cp infra/.env.example infra/.env
+# Edit infra/.env and replace every placeholder with a strong, unique value.
 cd infra && docker compose up -d --build
 ```
 
