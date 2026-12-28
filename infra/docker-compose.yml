@@ -8,7 +8,7 @@
 #   PGADMIN_PASSWORD    — strong password for pgAdmin UI
 #
 # Quick start (dev):
-#   cp backend/.env.example backend/.env  # fill in values
+#   cp .env.example .env  # replace every placeholder before starting
 #   docker compose up -d
 
 services:
