@@ -1,0 +1,56 @@
+name: Temporary frontend lockfile remediation
+
+on:
+  push:
+    branches:
+      - fix/frontend-lockfile-audit
+
+permissions:
+  contents: write
+
+concurrency:
+  group: frontend-lockfile-remediation
+  cancel-in-progress: false
+
+jobs:
+  repair-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Repair lockfile within declared version ranges
+        working-directory: frontend
+        run: npm audit fix
+      - name: Reinstall exact lockfile
+        working-directory: frontend
+        run: npm ci
+      - name: Full dependency security audit
+        working-directory: frontend
+        run: npm audit --audit-level=moderate
+      - name: Production dependency security audit
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: Type check
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+      - name: Production build
+        working-directory: frontend
+        run: npm run build
+      - name: Commit only validated dependency files and remove temporary workflow
+        run: |
+          git rm .github/workflows/frontend-lockfile-remediation.yml
+          git add frontend/package.json frontend/package-lock.json
+          git diff --cached --check
+          git diff --cached --stat
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "fix(frontend): resolve dependency audit findings"
+          git push origin HEAD:fix/frontend-lockfile-audit
