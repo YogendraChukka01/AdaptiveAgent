@@ -75,8 +75,13 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+  compose-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
   docker:
-    needs: [backend, frontend]
+    needs: [backend, frontend, compose-config]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
